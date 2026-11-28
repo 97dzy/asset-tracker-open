@@ -1,0 +1,11 @@
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+delete env.NODE_OPTIONS;
+const child = spawn(require('electron'), [fileURLToPath(new URL('./edge-dock-native.cjs', import.meta.url)), '--disable-gpu'], { env, windowsHide: true, stdio: 'inherit' });
+const timeout = setTimeout(() => { child.kill(); console.error('Native docking test timed out'); }, 25000);
+child.on('error', error => { clearTimeout(timeout); console.error(error); process.exitCode = 1; });
+child.on('exit', code => { clearTimeout(timeout); process.exitCode = code ?? 1; });

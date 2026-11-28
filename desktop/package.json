@@ -1,0 +1,44 @@
+{
+  "name": "asset-tracker-desktop",
+  "productName": "资产追踪站",
+  "version": "1.8.64",
+  "private": true,
+  "description": "资产追踪站 · PC 桌面版（主窗 + 悬浮小窗），连接指定的自托管账本",
+  "main": "main.cjs",
+  "author": "Asset Tracker Contributors",
+  "devDependencies": {
+    "electron": "44.10.2"
+  },
+  "build": {
+    "appId": "org.assettracker.desktop",
+    "productName": "资产追踪站",
+    "asar": true,
+    "compression": "normal",
+    "directories": {
+      "output": "../build-desktop-1864"
+    },
+    "files": [
+      "main.cjs",
+      "edge-dock.cjs",
+      "preload-mini.cjs",
+      "icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "signAndEditExecutable": true,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "资产追踪站-${version}-便携版.exe",
+      "unpackDirName": "asset-tracker"
+    }
+  }
+}

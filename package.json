@@ -1,0 +1,40 @@
+{
+  "name": "asset-tracker",
+  "version": "1.8.115",
+  "private": true,
+  "type": "module",
+  "description": "可自托管的投资与个人资金账本（本地 SQLite 存储）",
+  "main": "server.js",
+  "scripts": {
+    "test:viewport": "node test/market-viewport.mjs",
+    "test:personal-finance": "node --experimental-sqlite --no-warnings test/personal-finance-tools.mjs",
+    "test:release": "node test/cloud-quota.mjs && node test/release-boundary.mjs && node test/modal-labels.mjs && node --experimental-sqlite --no-warnings test/missing-valuation.mjs && node --experimental-sqlite --no-warnings test/binance-origins.mjs && node test/missing-valuation-view.mjs && node --experimental-sqlite --no-warnings test/cloud-read-budget.mjs && node test/allocation-semantics.mjs && node test/allocation-motion.mjs",
+    "test:qq": "node test/retire-third-qq.mjs && node --experimental-sqlite --no-warnings test/retired-notifications.mjs",
+    "start": "node --experimental-sqlite --no-warnings server.js",
+    "dev": "node --experimental-sqlite --no-warnings --watch server.js",
+    "desktop": "node desktop/launch.mjs",
+    "desktop:debug": "node desktop/launch.mjs --remote-debugging-port=9222 --disable-gpu",
+    "pkg:desktop": "node tools/pkg-desktop.mjs",
+    "test": "npm run test:release && npm run test:audit && npm run test:qq && npm run test:fees && npm run test:review && npm run test:unit && npm run test:personal-finance && npm run test:holiday && npm run test:api && npm run test:link && npm run test:ui && npm run test:market && npm run test:quotes",
+    "test:audit": "node test/release-cache.mjs && node --experimental-sqlite --no-warnings test/audit-security.mjs && node test/audit-compat.mjs && node --experimental-sqlite --no-warnings test/audit-accounting-dates.mjs && node --experimental-sqlite --no-warnings test/audit-dca-atomic.mjs && node --experimental-sqlite --no-warnings test/audit5-data.mjs && node --experimental-sqlite --no-warnings test/audit5-auth.mjs && node --experimental-sqlite --no-warnings test/audit6-logic.mjs && node test/market-offline.mjs && node test/market-viewport.mjs && node test/desktop-security.mjs",
+    "test:review": "node --experimental-sqlite --no-warnings test/transaction-preview.mjs && node --experimental-sqlite --no-warnings test/ledger-checks.mjs && node --experimental-sqlite --no-warnings test/monthly-review.mjs && node test/review-view.mjs",
+    "test:fees": "node --experimental-sqlite --no-warnings test/investment-funding.mjs && node --experimental-sqlite --no-warnings test/fees.mjs && node --experimental-sqlite --no-warnings test/fund-orders.mjs && node --experimental-sqlite --no-warnings test/fund-orders-accounting.mjs && node --experimental-sqlite --no-warnings test/fund-order-auto.mjs && node --experimental-sqlite --no-warnings test/fund-order-migration.mjs",
+    "test:holiday": "node test/trading-calendar.mjs && node --experimental-sqlite --no-warnings test/holiday-dca.mjs && node --experimental-sqlite --no-warnings test/diagnose-holiday-pending.mjs && node --experimental-sqlite --no-warnings test/holiday-pending-state.mjs",
+    "test:unit": "node --experimental-sqlite --no-warnings test/selftest.mjs && node --experimental-sqlite --no-warnings test/notify-quota-time.mjs && node --experimental-sqlite --no-warnings test/quota-plan-notify.mjs && node --experimental-sqlite --no-warnings test/advice.mjs && node --experimental-sqlite --no-warnings test/advice-notify.mjs && node test/ledger-parser.mjs && node test/assistant-parser.mjs && node test/assistant-commands.mjs && node test/assistant-api.mjs && node test/wallet.mjs && node --experimental-sqlite --no-warnings test/wallet-pending.mjs && node --experimental-sqlite --no-warnings test/wallet-expansion.mjs && node --experimental-sqlite --no-warnings test/wallet-spending-notify.mjs && node --experimental-sqlite --no-warnings test/agent-mcp.mjs && node --experimental-sqlite --no-warnings test/agent-edits.mjs && node --experimental-sqlite --no-warnings test/agent-site-forms.mjs && node --experimental-sqlite --no-warnings test/agent-bridge.mjs && node --experimental-sqlite --no-warnings test/ai-provider.mjs && node --experimental-sqlite --no-warnings test/asset-summary.mjs && node --experimental-sqlite --no-warnings test/wallet-finance.mjs && node --experimental-sqlite --no-warnings test/benefit-balances.mjs && node --experimental-sqlite --no-warnings test/personal-items-daily.mjs && node --experimental-sqlite --no-warnings test/wallet-categories.mjs && node --experimental-sqlite --no-warnings test/wallet-rebuild.mjs && node test/api-token.mjs && node test/market-calendar.mjs && node test/home-bills-events.mjs && node test/world-brief.mjs && node test/insight-freshness.mjs && node --experimental-sqlite --no-warnings test/subscriptions.mjs && node --experimental-sqlite --no-warnings test/purchase-links.mjs",
+    "test:market": "node --experimental-sqlite --no-warnings test/retired-global-markets.mjs && node test/market-periods.mjs && node test/market-live.mjs && node test/market-recovery.mjs && node test/market-source-recovery.mjs && node --experimental-sqlite --no-warnings test/market-sources.mjs && node test/market-stream.mjs && node test/mini-live.mjs && node test/market-prefs.mjs && node test/market-terminal.mjs && node --experimental-sqlite --no-warnings test/market-chart.mjs",
+    "test:quotes": "node --experimental-sqlite --no-warnings test/retired-instruments.mjs && node --experimental-sqlite --no-warnings test/quotes.mjs && node test/crypto-fallback.mjs && node --experimental-sqlite --no-warnings test/search-api.mjs",
+    "test:api": "node --experimental-sqlite --no-warnings test/smoke.mjs",
+    "test:link": "node --experimental-sqlite --no-warnings test/backfill.mjs",
+    "test:ui": "node test/instrument-search.mjs && node test/desktop-polish.mjs && node test/live61-ui.mjs && node test/dca-daily-chart.mjs && node test/audit5-frontend.mjs && node test/startup-performance.mjs && node test/dashboard-stability.mjs && node test/render.mjs && node test/portfolio-chart.mjs && node test/edge-dock.mjs && node test/brand-icons.mjs && node test/taste-polish.mjs && node test/terminal-refinements.mjs",
+    "pkg:agent": "node tools/package-agent.mjs",
+    "preview": "node --experimental-sqlite --no-warnings tools/ui-preview.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "devDependencies": {
+    "electron": "^44.10.2",
+    "electron-builder": "^26.0.12"
+  },
+  "license": "MIT"
+}

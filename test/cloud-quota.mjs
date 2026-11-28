@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {isCloudQuotaError,cloudQuotaResponse} from '../src/cloud-quota.js';
+assert(isCloudQuotaError(Error('Exceeded allowed rows read in Durable Objects free tier.')));assert(isCloudQuotaError(Error('Exceeded allowed rows written in Durable Objects free tier.')));assert(!isCloudQuotaError(Error('Unknown table')));
+const response=cloudQuotaResponse('1.8.83',Date.parse('2026-11-15T15:00:00Z'));assert.equal(response.status,503);assert.equal(response.headers.get('retry-after'),'60');const data=await response.json();assert.equal(data.ok,false);assert.equal(data.retryAt,'2026-11-16T00:00:00.000Z');assert.equal(data.code,'CLOUD_STORAGE_QUOTA');assert.equal(data.readOnly,true);assert.ok(!JSON.stringify(data).includes('accountId'));
+const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');assert.match(worker,/if\(Date\.now\(\)<quotaBackoffUntil\)return cloudQuotaResponse/);assert.match(worker,/if\(!isCloudQuotaError\(error\)\)throw error/);
+const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8'),start=app.indexOf('async function api('),end=app.indexOf('const activeToasts',start);let calls=0;const context=vm.createContext({S:{sessionEpoch:0},Date,AbortSignal,fetch:async()=>{calls++;return cloudQuotaResponse('1.8.83');}});vm.runInContext(app.slice(start,end),context);await assert.rejects(()=>context.api('/api/auth/status'),/额度/);await assert.rejects(()=>context.api('/api/auth/status'),/额度/);assert.equal(calls,1,'Browser backs off without overwriting or retrying a request');
+console.log('Cloud quota: exact quota detection, honest 503 JSON, no private data, UTC reset boundary and bounded backoff passed');

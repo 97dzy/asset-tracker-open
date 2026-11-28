@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../public/market-terminal.js',import.meta.url),'utf8');
+const methods=source.slice(source.indexOf('  paintQuote('),source.indexOf('  paintAxes('));
+const c=vm.createContext({number:String});vm.runInContext(`class Subject {${methods}};globalThis.Subject=Subject`,c);
+const elements={'[data-price]':{},'[data-change]':{},'[data-legend]':{firstElementChild:{}}};
+const subject=new c.Subject();subject.el={querySelector:key=>elements[key]};subject.legendNumbers=Array.from({length:5},()=>({}));subject.legendChange={};subject.data={bars:[{open:100,high:108,low:99,close:105,volume:2}]};
+subject.paintBar({open:10,high:15,low:8,close:12,volume:1});
+assert.equal(elements['[data-price]'].textContent,'105','Hovering history does not replace realtime quote');
+assert.equal(subject.legendNumbers[3].textContent,'12','Crosshair still shows historical candle');
+subject.paintQuote({open:100,close:106});assert.equal(elements['[data-price]'].textContent,'106');assert.equal(subject.legendNumbers[3].textContent,'12','Live quote does not disturb historical inspection');
+const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+assert(app.includes('render({quotesOnly:true})'));assert(!app.includes("button.textContent = '刷新中…'"));
+assert(app.includes('node.dataset.miniCache===String(entry.time)'));
+console.log('Live61 UI: independent live quote/crosshair and incremental refresh hooks passed');

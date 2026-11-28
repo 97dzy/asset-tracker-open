@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';import {mkdtempSync} from 'node:fs';import {join} from 'node:path';import {tmpdir} from 'node:os';
+process.env.TRACKER_DB=join(mkdtempSync(join(tmpdir(),'global-ai-')),'test.db');
+const {aiConfig,saveAiConfig,chatJSON,parseGlobalCommand}=await import('../src/ai-provider.js');
+const {publicSettings}=await import('../src/api.js');const {exportBackup}=await import('../src/transfer.js');
+const {getSettings}=await import('../src/db.js');
+saveAiConfig({provider:'deepseek',model:'deepseek-flash',apiKey:'sk-deepseek-test-key',enabled:true});
+saveAiConfig({provider:'siliconflow',model:'deepseek-ai/DeepSeek-V4-Flash',apiKey:'sk-silicon-test-key',enabled:true});
+assert.equal(aiConfig().providers.filter(p=>p.hasKey).length,2);assert.equal(aiConfig().provider,'siliconflow');
+let calls=0;globalThis.fetch=async(url,o)=>{calls++;assert.equal(url,'https://api.siliconflow.cn/v1/chat/completions');assert.equal(o.headers.Authorization,'Bearer sk-silicon-test-key');const b=JSON.parse(o.body);assert.equal(b.enable_thinking,false);assert.equal(b.thinking,undefined);assert.equal(b.messages[1].content,'查看今天收益');return Response.json({choices:[{message:{content:JSON.stringify({text:'查看今日收益',note:''})}}]});};
+assert.equal((await parseGlobalCommand('查看今天收益')).text,'查看今日收益');assert.equal(calls,1);
+assert.ok(!JSON.stringify(getSettings()).includes('sk-silicon-test-key'));assert.ok(!Object.keys(publicSettings()).some(k=>k.startsWith('ai_')));assert.ok(!exportBackup().tables.settings.some(r=>r.key.startsWith('ai_')));
+saveAiConfig({provider:'deepseek',model:'deepseek-flash',enabled:true});assert.equal(aiConfig().hasKey,true);
+await assert.rejects(()=>chatJSON('test','x'.repeat(2001)),/2000/);assert.throws(()=>saveAiConfig({provider:'https://evil.example',enabled:true}),/服务商/);
+saveAiConfig({provider:'siliconflow',model:'deepseek-ai/DeepSeek-V4-Flash',clearKey:true,enabled:true});assert.equal(aiConfig().enabled,false);assert.equal(aiConfig().hasKey,false);assert.equal(aiConfig().providers.find(p=>p.id==='deepseek').hasKey,true);
+console.log('Global AI: independent provider keys, SiliconFlow request contract, fixed endpoints, global masking/backup exclusion, command drafts and clear-key isolation passed');

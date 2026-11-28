@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {safeDrawings,periodSpec,toBar,validItem,frameQueue,barUpdatePlan,assetIdentity,refreshDelay,reconcileLiveHistory,smoothZoom} from '../public/market-terminal-state.js';
+import {mergeLiveBar} from '../public/market-live.js';
+import {existsSync} from 'node:fs';
+assert.equal(refreshDelay('CRYPTO'),5000);assert.equal(refreshDelay('US_STOCK'),10000);assert.equal(refreshDelay('CN_FUND'),300000);
+for(const symbol of ['BTC','ETH','SOL','BNB','XRP','ADA','DOGE','DOT','LTC','LINK','AVAX','UNI','TRX','XLM','ATOM','BCH','ETC','USDT','USDC']){
+ const identity=assetIdentity({market:'CRYPTO',symbol});assert.ok(existsSync(new URL('../public/'+identity.src.slice(2),import.meta.url)),symbol+' icon exists');
+}
+assert.equal(assetIdentity({market:'CRYPTO',symbol:'BOGUS'}).src,undefined);assert.equal(assetIdentity({market:'INDEX',symbol:'^NDX'}).label,'N');
+const source={name:'segment',points:[{timestamp:1800000000000,value:100},{timestamp:1800000060000,value:110}],onDrawEnd:'bad',styles:{unexpected:'ignored'}};
+assert.deepEqual(safeDrawings([source]),[{name:'segment',lock:false,visible:true,points:source.points}]);
+assert.deepEqual(safeDrawings([{},null,{name:'javascript',points:source.points},{name:'segment',points:[{timestamp:0,value:NaN}]},{name:'rect',points:[{value:20}]}]),[]);
+assert.equal(safeDrawings(Array(100).fill(source)).length,80);
+assert.deepEqual(safeDrawings({}),[]);assert.deepEqual(safeDrawings([{...source,lock:true,visible:false}])[0].visible,false);
+const exported=safeDrawings([source]);source.points[0].value=10;assert.equal(exported[0].points[0].value,100);
+assert.equal(validItem({market:'CRYPTO',symbol:'ETHS'}),false);assert.equal(validItem({market:'CRYPTO',symbol:'BTC'}),true);
+assert.deepEqual(periodSpec('4h'),{type:'hour',span:4});assert.deepEqual(periodSpec('1wk'),{type:'week',span:1});
+assert.deepEqual(toBar({time:100,open:1,high:3,low:1,close:2,volume:0}),{timestamp:100000,open:1,high:3,low:1,close:2,volume:0});
+assert.equal('volume' in toBar({time:100,close:2}),false);
+let callback,calls=0,cancelled=false,latest;
+const q=frameQueue(v=>{calls++;latest=v;},fn=>{callback=fn;return 1;},()=>cancelled=true);
+for(let i=0;i<1000;i++)q.push(i);assert.equal(calls,0);callback();assert.equal(calls,1);assert.equal(latest,999);
+q.push(1000);q.cancel();assert.equal(cancelled,true);assert.equal(calls,1);
+const bars=[{time:1,open:10,high:12,low:8,close:11,volume:100},{time:2,open:11,high:15,low:9,close:13,volume:120}];
+assert.equal(barUpdatePlan(bars,structuredClone(bars)),'none');
+for(const field of ['open','high','low','close','volume']){const corrected=structuredClone(bars);corrected[0][field]+=1;assert.equal(barUpdatePlan(bars,corrected),'reset',`Historical ${field} correction is never skipped`);}
+const changed=structuredClone(bars);changed[1].high=16;assert.equal(barUpdatePlan(bars,changed),'tail');
+assert.equal(barUpdatePlan(bars,[...changed,{...bars[1],time:3}]),'tail');assert.equal(barUpdatePlan([],bars),'reset');
+const sourceBar={time:60,open:10,high:12,low:8,close:11,volume:60,sourcePeriod:'1m'};
+const before={source:'binance',liveProvider:'binance',currency:'USDT',bars:[{...sourceBar,time:0,volume:120}],liveBaseline:sourceBar};
+const refreshed={...before,bars:[{...sourceBar,time:0,volume:150}],liveBaseline:{...sourceBar,volume:90}};
+const baseline=reconcileLiveHistory(before,refreshed,false,sourceBar);
+assert.equal(baseline.volume,90,'REST replacement also replaces source-volume baseline');
+const merged=mergeLiveBar(refreshed.bars,{...sourceBar,volume:100},'2m',baseline,'binance');
+assert.equal(merged.at(-1).volume,160,'Reconnect never counts REST volume twice');
+const liveRefresh=structuredClone(refreshed);assert.equal(reconcileLiveHistory(before,liveRefresh,true,sourceBar),sourceBar);assert.equal(liveRefresh.bars.at(-1).volume,120,'Preserved live tail retains its matching baseline');
+let scheduled,zoomCalls=0,ratio=1;const smooth=smoothZoom(scale=>{zoomCalls++;ratio*=scale;},{schedule:fn=>{scheduled=fn;return 1;},cancel:()=>{scheduled=null;}});
+for(let i=0;i<100;i++)smooth.push(.001,{x:20,y:40});assert.equal(zoomCalls,0);
+let time=0;while(scheduled&&time<2000){const fn=scheduled;scheduled=null;fn(time+=8);}
+assert.ok(zoomCalls>1&&zoomCalls<100);assert.ok(Math.abs(ratio-Math.exp(.1))<1e-9,'Smooth wheel preserves total requested scaling');
+smooth.push(.2,{});smooth.cancel();assert.equal(scheduled,null,'Destroy cancels smooth frame');
+const animateAt=hz=>{let frame,ratio=1,first=0,count=0;const z=smoothZoom(scale=>{ratio*=scale;if(!first)first=scale;count++;},{schedule:fn=>{frame=fn;return 1;},cancel:()=>frame=null});z.push(.15,{});let t=0;while(frame&&t<2000){const fn=frame;frame=null;fn(t+=1000/hz);}return {ratio,first,count,t};};
+const sixty=animateAt(60),fast=animateAt(144);
+assert.ok(Math.abs(sixty.ratio-fast.ratio)<1e-9,'Animation preserves scale across refresh rates');
+assert.ok(sixty.t>170&&sixty.t<250&&fast.count>sixty.count,'Short settling time at the native display cadence');
+assert.ok(sixty.first>1.04&&sixty.first<1.065,'A wheel tick responds visibly on the first frame without a large jump');
+let canceledSteps=0;
+const coalesced=smoothZoom(()=>canceledSteps++,{schedule:fn=>{scheduled=fn;return 0;},cancel:()=>{scheduled=null;}});
+coalesced.push(.15,{});coalesced.push(-.15,{});scheduled(0);
+assert.equal(canceledSteps,0,'Opposing wheel inputs before the first display frame never move the chart');
+coalesced.push(.15,{});coalesced.cancel();
+assert.equal(scheduled,null,'Frame ID zero can still be canceled');
+let reverse;const reversible=smoothZoom(scale=>reverse=scale,{schedule:fn=>{scheduled=fn;return 1;},cancel:()=>{}});reversible.push(.15,{});scheduled(8);reversible.push(-.1,{});scheduled(16);assert.ok(reverse<1,'Reverse wheel cancels previous direction immediately');
+let reducedCalls=0;const reduced=smoothZoom(()=>reducedCalls++,{schedule:fn=>{scheduled=fn;return 1;},cancel:()=>{},reduced:()=>true});reduced.push(.2,{});scheduled(8);assert.equal(reducedCalls,1,'Reduced motion uses one accurate update');
+console.log('Market terminal: drawing snapshots, bounded storage, timestamps, market validation, reconnect baseline, smooth zoom, complete historical OHLCV corrections and coalesced frames passed');

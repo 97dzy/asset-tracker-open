@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="基金、股票、加密货币资产实时追踪与成本核算">
+<!-- PWA：安卓「添加到主屏幕」后以独立应用形态打开，图标 / 离线壳见 manifest 与 sw.js -->
+<link rel="manifest" href="./manifest.webmanifest?v=stable-live-20261101-1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="资产追踪">
+<!-- iOS 添加到主屏幕：只认 PNG，SVG 会被忽略 -->
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=brand-open-ledger-1">
+<title>资产追踪站</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=brand-open-ledger-1">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png?v=brand-open-ledger-1">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=brand-open-ledger-1">
+<link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=brand-open-ledger-1">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=brand-open-ledger-1">
+<script>
+/* 主题初始化（在样式表加载前执行，避免深色模式闪白）：
+   localStorage.theme = 'light' | 'dark' | 'auto'（缺省 auto 跟随系统） */
+(function () {
+  var t = 'dark';
+  try {
+    t = localStorage.getItem('theme') || 'dark';
+    if (t === 'auto') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  } catch (e) { /* ignore */ }
+  document.documentElement.dataset.theme = t;
+  var motion = 'auto';
+  try { motion = localStorage.getItem('tracker.motion.v1') || 'auto'; } catch (e) { /* use system setting */ }
+  var reducesMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.documentElement.dataset.motion = motion === 'off' || (motion !== 'on' && reducesMotion) ? 'off' : 'on';
+  var themeMeta=document.querySelector('meta[name="theme-color"]');
+  if(themeMeta)themeMeta.setAttribute('content',t==='dark'?'#000000':'#ffffff');
+  try { document.documentElement.dataset.layout = localStorage.getItem('tracker.layout.v1') === 'desktop' ? 'desktop' : 'auto'; } catch (e) { /* use responsive layout */ }
+})();
+</script>
+<link rel="stylesheet" href="./styles.css?v=motion-pref-20261127-1">
+<link rel="stylesheet" href="./terminal-theme.css?v=finance-tools-20261128-1">
+</head>
+<body>
+<div id="root" inert></div>
+<div id="site-startup" class="site-startup">
+  <div class="startup-content">
+    <img class="startup-mark" src="./icon.svg?v=brand-open-ledger-1" width="58" height="58" alt="">
+    <div class="startup-track" role="progressbar" aria-label="资产终端启动进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="正在加载页面资源">
+      <span class="startup-fill"></span>
+    </div>
+    <span class="startup-value" aria-hidden="true">0%</span>
+    <button class="startup-retry" type="button" hidden>加载较慢，重新打开</button>
+  </div>
+</div>
+<script>
+window.setTimeout(function () {
+  var retry = document.querySelector("#site-startup .startup-retry");
+  if (!retry) return;
+  retry.hidden = false;
+  retry.addEventListener("click", function () { window.location.reload(); });
+}, 4800);
+</script>
+<div id="modal-root"></div>
+<div id="toast-root" class="toast-wrap" aria-live="polite" aria-relevant="additions"></div>
+<script src="./runtime-compat.js?v=audit-20261101-1"></script>
+<script type="module" src="./app.js?v=release-1.8.115"></script>
+</body>
+</html>

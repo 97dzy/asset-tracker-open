@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import {mkdtempSync} from 'node:fs';import {join} from 'node:path';import {tmpdir} from 'node:os';
+process.env.TRACKER_DB=join(mkdtempSync(join(tmpdir(),'wallet-spending-')),'test.db');const n=await import('../src/notify.js'),db=await import('../src/db.js');
+n.saveNotifyConfig({channels:{telegram:{enabled:true,botToken:'123456:synthetic-only',chatId:'123'}},types:{wallet_spending:{enabled:true,time:'21:00',channels:{telegram:true}}}});
+let sent=0,fail=false,body;globalThis.fetch=async(url,options)=>{sent++;body=JSON.parse(options.body);if(fail)return Response.json({ok:false,description:'synthetic failure'},{status:500});return Response.json({ok:true,result:{message_id:1}});};
+await n.maybeWalletSpending(new Date('2026-11-15T12:59:00Z'));assert.equal(sent,0);
+db.run("INSERT INTO wallet_entries(kind,category,amount,entry_date,note,created_at,account_pending) VALUES('EXPENSE','screen_protector',25.5,'2026-11-15','钢化膜 <test>','now',1)");db.run("INSERT INTO wallet_entries(kind,category,amount,entry_date,note,created_at) VALUES('INCOME','salary',900,'2026-11-15','工资','now')");
+await Promise.all([n.maybeWalletSpending(new Date('2026-11-15T13:00:00Z')),n.maybeWalletSpending(new Date('2026-11-15T13:00:00Z'))]);assert.equal(sent,1);assert.match(body.text,/25.50/);assert.match(body.text,/钢化膜 &lt;test&gt;/);assert.doesNotMatch(body.text,/900/);assert.match(body.text,/账户待核对/);await n.maybeWalletSpending(new Date('2026-11-15T15:30:00Z'));assert.equal(sent,1);
+await n.maybeWalletSpending(new Date('2026-11-15T16:01:00Z'));assert.equal(sent,1,'Beijing midnight is before next scheduled time');
+fail=true;await n.maybeWalletSpending(new Date('2026-11-16T13:00:00Z'));assert.equal(db.getSettings().notify_wallet_spending_last,'2026-11-15');fail=false;await n.maybeWalletSpending(new Date('2026-11-16T13:01:00Z'));assert.equal(db.getSettings().notify_wallet_spending_last,'2026-11-16');assert.match(body.text,/0.00/);assert.match(body.text,/没有支出记录/);
+n.saveNotifyConfig({types:{wallet_spending:{enabled:false}}});const before=sent;await n.maybeWalletSpending(new Date('2026-11-17T13:00:00Z'));assert.equal(sent,before);
+console.log('Spending digest: Beijing 21:00, once/day/concurrency, escaped exact spend, no income, pending honesty, zero days, failed delivery retry and opt-out passed; no real push');

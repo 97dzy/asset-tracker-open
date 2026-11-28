@@ -1,0 +1,159 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/mini.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Pages redirects /mini.html to its extensionless canonical URL.
+/mini
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/terminal-theme.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/runtime-compat.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/frame-meter.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/quote-dom.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/dca-daily-chart.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/index-radar.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/index-radar.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/wallet-charts.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-terminal.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-terminal.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-terminal-state.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-periods.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-prefs.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-live.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/ledger-entry.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/ledger-parser.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assistant-parser.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assistant-commands.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/market.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/advice.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/review.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/review.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/advice.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/advice-copy.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/portfolio-chart.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/mini-chart.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+/instrument-search.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/instrument-search.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/instrument-catalog.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/major-events.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/major-events.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/market-indexes.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/wallet-ui.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/finance-tools.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/belongings-ui.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/wallet-ui.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/wallet-brief.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/integrations-ui.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/agent-plugin/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+/cashflow-ratio.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/subscriptions-ui.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/item-art.js
+  Cache-Control: public, max-age=31536000, immutable
+/item-library/*
+  Cache-Control: public, max-age=31536000, immutable

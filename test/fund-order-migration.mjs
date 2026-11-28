@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+process.env.TRACKER_DB=join(mkdtempSync(join(tmpdir(),'fund-order-migrate-')),'legacy.db');
+const schema=readFileSync(new URL('../src/schema.sql',import.meta.url),'utf8').replace(/CREATE TABLE IF NOT EXISTS manual_fund_orders \([\s\S]*?\);/,block=>block.replace(/^\s*(auto_confirm|fee_rate|auto_message)\s+.*\n/gm,''));
+const legacy=new DatabaseSync(process.env.TRACKER_DB);legacy.exec(schema);
+legacy.prepare("INSERT INTO assets(id,market,symbol,name,currency,created_at) VALUES(1,'CN_FUND','990999','历史申购','CNY','2026-10-15')").run();
+legacy.prepare("INSERT INTO manual_fund_orders(id,asset_id,application_date,application_time,gross_amount,fee,status,created_at,updated_at) VALUES(1,1,'2026-10-15','14:00',100,0,'DEDUCTED','2026-10-15','2026-10-15')").run();legacy.close();
+const {all,get}=await import('../src/db.js');
+const columns=all('PRAGMA table_info(manual_fund_orders)').map(c=>c.name);
+for(const key of ['auto_confirm','fee_rate','auto_message'])assert.ok(columns.includes(key));
+const row=get('SELECT * FROM manual_fund_orders WHERE id=1');assert.equal(row.gross_amount,100);assert.equal(row.status,'DEDUCTED');assert.equal(row.auto_confirm,1);
+assert.equal(get('SELECT COUNT(*) AS n FROM transactions').n,0,'Migration alone never creates a trade');
+console.log('Legacy fund-order migration preserves applications and only adds automatic settings');

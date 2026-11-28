@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const text=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+const pkg=JSON.parse(text('desktop/package.json')),lock=JSON.parse(text('desktop/package-lock.json'));
+assert.equal(pkg.version,lock.version);assert.equal(pkg.version,lock.packages[''].version);
+assert.match(pkg.build.directories.output,/1864$/);
+const main=text('desktop/main.cjs');
+assert.match(main,/TRACKER_SOFTWARE_RENDERING === '1' \|\| process.argv.includes\('--disable-gpu'\)/);
+assert.match(main,/contextIsolation: true/);assert.match(main,/nodeIntegration: false/);
+const mini=text('public/mini.html');
+for(const id of ['dock','chart','top','refresh','open','close'])assert.match(mini,new RegExp('id="b-'+id+'"[^>]*aria-label='));
+assert.match(mini,/getAlwaysTop/);assert.match(mini,/clearInterval\(overviewTimer\)/);assert.match(mini,/overviewLoading \|\| document.hidden/);
+assert.match(mini,/prefers-reduced-motion:no-preference/);
+const pack=text('tools/pkg-desktop.mjs');assert.match(pack,/if \(!replaceStable\)/);assert.match(pack,/更新前-/);
+console.log('Desktop polish: version parity, native bridge isolation, icon accessibility, refresh lifecycle and safe artifact collection passed');

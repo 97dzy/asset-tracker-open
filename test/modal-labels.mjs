@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+const ctx=vm.createContext({});
+vm.runInContext(source.slice(source.indexOf('function associateFieldLabels('),source.indexOf('function renderModal(')),ctx);
+const control={id:'amount'};
+const label={htmlFor:'',contains:()=>false};
+const manual={htmlFor:'already-set',contains:()=>false};
+const group={htmlFor:'',contains:()=>false};
+const wrapped={htmlFor:'',contains:()=>true};
+const pairs=[[label,[control]],[manual,[control]],[group,[control,{id:'fee'}]],[wrapped,[control]]];
+const close={getAttribute:()=>null,setAttribute:(key,value)=>{close[key]=value;}};
+const container={querySelectorAll:selector=>selector==='.field'?pairs.map(([label,controls])=>({querySelector:()=>label,querySelectorAll:()=>controls})):[close]};
+ctx.associateFieldLabels(container);
+assert.equal(label.htmlFor,'amount');assert.equal(manual.htmlFor,'already-set');assert.equal(group.htmlFor,'');assert.equal(wrapped.htmlFor,'');assert.equal(close['aria-label'],'关闭对话框');
+assert.match(source,/associateFieldLabels\(modalRoot\);\s*mountAssetSearch\(\)/);
+console.log('Modal labels: explicit field association and close-button names, no grouping/implicit-label override passed');

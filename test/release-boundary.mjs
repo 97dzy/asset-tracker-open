@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {assertProductionBoundary} from '../src/release-guard.mjs';
+const root=mkdtempSync(join(tmpdir(),'release-boundary-'));mkdirSync(join(root,'public'));mkdirSync(join(root,'src'));
+writeFileSync(join(root,'public/app.js'),'// verified production');assert(assertProductionBoundary(root));
+writeFileSync(join(root,'public/app.js'),"import('./major-events.js')");assert.throws(()=>assertProductionBoundary(root),/拒绝直接发布/);
+writeFileSync(join(root,'public/app.js'),'// verified production');writeFileSync(join(root,'src/schema.sql'),'CREATE TABLE major_market_events(id INT)');assert.throws(()=>assertProductionBoundary(root),/拒绝直接发布/);
+writeFileSync(join(root,'src/schema.sql'),'-- unchanged production schema');writeFileSync(join(root,'public/major-events.css'),'');assert.throws(()=>assertProductionBoundary(root),/静态产物混入/);
+console.log('Production boundary: source imports, schema and stray static preview files are blocked; reviewed artifact allowed');

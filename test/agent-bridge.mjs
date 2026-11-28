@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';import {mkdtempSync,readFileSync,readdirSync} from 'node:fs';import {join} from 'node:path';import {tmpdir} from 'node:os';import {createServer} from 'node:http';import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';
+const dir=mkdtempSync(join(tmpdir(),'mcp-bridge-'));process.env.TRACKER_DB=join(dir,'test.db');
+const {setSetting}=await import('../src/db.js');const {approveAgentDevice}=await import('../src/agent-access.js');const {handleApi,sendError}=await import('../src/api.js');
+setSetting('auth_enabled','1');setSetting('auth_secret','bridge-test');
+const server=createServer(async(req,res)=>{try{if(!await handleApi(req,res,new URL(req.url,'http://'+req.headers.host)))res.writeHead(404).end();}catch(e){sendError(res,e);}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const child=spawn(process.execPath,['public/agent-plugin/private-ledger.mjs'],{env:{...process.env,LEDGER_URL:origin,LEDGER_CONFIG_DIR:join(dir,'client'),LEDGER_AGENT_NAME:'Bridge test'},stdio:['pipe','pipe','pipe']});
+const pending=new Map();let seq=0,stderr='';child.stderr.on('data',x=>stderr+=x);const reader=createInterface({input:child.stdout});reader.on('line',line=>{const m=JSON.parse(line);pending.get(m.id)?.(m);pending.delete(m.id);});
+const request=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,t=setTimeout(()=>reject(Error('MCP timed out '+stderr)),10000);pending.set(id,m=>{clearTimeout(t);resolve(m.result);});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});
+try{
+ const init=await request('initialize',{protocolVersion:'2025-06-18'});assert.equal(init.protocolVersion,'2025-06-18');assert.ok(init.capabilities.tools);
+ const list=await request('tools/list');assert.equal(list.tools.length,11);assert.equal(init.serverInfo.version,'1.2.1');assert(list.tools.some(t=>t.name==='ledger_update'));assert(list.tools.some(t=>t.name==='ledger_delete'));assert(list.tools.some(t=>t.name==='ledger_forms'));assert(list.tools.some(t=>t.name==='ledger_form'));
+ const call=async(name,args={})=>request('tools/call',{name,arguments:args});
+ const unauth=await call('ledger_query',{view:'overview'});assert.equal(unauth.isError,true);
+ const deviceResponse=await fetch(origin+'/api/agent/device/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Direct client'})});
+ assert.equal(deviceResponse.status,200);
+ const device=await deviceResponse.json();
+ assert.equal(device.verificationUrl,origin+'/?agent_code='+device.userCode);
+ const login=await call('ledger_login');const info=JSON.parse(login.content[0].text);assert.ok(info.verificationUrl.startsWith(origin));assert.ok(!JSON.stringify(login).includes('deviceSecret'));
+ const waiting=await call('ledger_finish_login');assert.equal(JSON.parse(waiting.content[0].text).status,'pending');
+ approveAgentDevice({code:info.userCode,approve:true,access:'manage'});
+ const logged=await call('ledger_finish_login');assert.equal(JSON.parse(logged.content[0].text).status,'authorized');assert.ok(!JSON.stringify(logged).includes('accessToken'));
+ const help=await call('ledger_help');assert.ok(JSON.parse(help.content[0].text).actions.wallet_entry);
+ const prepared=await call('ledger_prepare',{action:'wallet_entry',data:{kind:'EXPENSE',amount:20,category:'lunch',accountId:'unlinked',date:new Date(Date.now()+8*3600000).toISOString().slice(0,10),note:'MCP午餐'}});const draft=JSON.parse(prepared.content[0].text);assert.ok(draft.actionId);
+ const committed=await call('ledger_commit',{actionId:draft.actionId,confirmed:true});assert.equal(JSON.parse(committed.content[0].text).saved,true);
+ const eventId=JSON.parse(committed.content[0].text).result.id;
+ const revised=JSON.parse((await call('ledger_update',{entity:'wallet',id:eventId,changes:{amount:40,note:'MCP修改午餐'}})).content[0].text);assert.equal(revised.before.amount,20);assert.equal(revised.after.amount,40);assert.equal(revised.status,'待用户核对，未保存');await call('ledger_commit',{actionId:revised.actionId,confirmed:true});
+ const single=JSON.parse((await call('ledger_query',{view:'record',entity:'wallet',id:eventId})).content[0].text);assert.equal(single.record.amount,40);
+ const deletion=JSON.parse((await call('ledger_delete',{entity:'wallet',id:eventId})).content[0].text);assert(deletion.before.id===eventId&&deletion.after===null);await call('ledger_commit',{actionId:deletion.actionId,confirmed:true});assert.equal((await call('ledger_query',{view:'record',entity:'wallet',id:eventId})).isError,true);
+ const config=JSON.parse(readFileSync(join(dir,'client',readdirSync(join(dir,'client'))[0]),'utf8'));assert.ok(config.token);assert.ok(!JSON.stringify(committed).includes(config.token));
+ await call('ledger_logout');assert.equal(readdirSync(join(dir,'client')).length,0);
+ console.log('MCP bridge: stdio handshake, tool schemas, browser-code login, pending/approval, token secrecy, actual create/update/delete drafts and commits, and logout passed');
+}finally{reader.close();child.kill();await new Promise(r=>server.close(r));}

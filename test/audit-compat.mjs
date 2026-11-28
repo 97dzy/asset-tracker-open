@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const scheduled=[];const context=vm.createContext({AbortController,AbortSignal:class {},DOMException,setTimeout:fn=>(scheduled.push(fn),scheduled.length),clearTimeout(){}});
+vm.runInContext('Array.prototype.at=undefined;Object.groupBy=undefined;Object.hasOwn=undefined;',context);
+vm.runInContext(readFileSync(new URL('../public/runtime-compat.js',import.meta.url),'utf8'),context);
+assert.equal(vm.runInContext('[1,2,3].at(-1)',context),3);assert.equal(vm.runInContext('[1].at(5)',context),undefined);
+assert.equal(vm.runInContext("Object.groupBy([1,2,3],n=>n%2)[1].length",context),2);
+const signal=vm.runInContext('AbortSignal.timeout(10)',context);assert.equal(signal.aborted,false);scheduled[0]();assert.equal(signal.aborted,true);assert.equal(signal.reason.name,'TimeoutError');
+const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');assert.ok(html.indexOf('runtime-compat.js')<html.indexOf('type="module"'));
+console.log('Audit compatibility: missing timeout, at, groupBy and hasOwn polyfills precede app modules');

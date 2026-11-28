@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资产速览 · 悬浮小窗</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=brand-open-ledger-1">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=brand-open-ledger-1">
+<style>
+  :root { color-scheme:light; --bg:#fff; --fg:#191919; --muted:#626262; --line:#e7e7e7; --up:#e60023; --down:#008000; --accent:#a85a00; --hover:#f4f4f4; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme:dark; --bg:#090909; --fg:#ececea; --muted:#b3b3ac; --line:#262626; --up:#ff202f; --down:#00ff00; --accent:#ffad21; --hover:#191919; }
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body {
+    font:13px/1.45 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;
+    background:transparent; color:var(--fg); overflow:hidden;
+    user-select:none; cursor:default;
+  }
+  .card {
+    height:100%; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+    padding:9px 12px; display:flex; flex-direction:column; gap:5px;
+  }
+  .top { display:flex; align-items:center; gap:5px; -webkit-app-region:drag; }
+  .brand { width:19px; height:19px; border-radius:5px; flex:none; }
+  .ttl { font-size:12px; color:var(--muted); flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .btns { display:flex; gap:1px; -webkit-app-region:no-drag; flex:none; }
+  .btns button {
+    width:24px; height:24px; border:0; background:transparent; color:var(--muted);
+    border-radius:5px; cursor:pointer; padding:4px; display:grid; place-items:center;
+  }
+  .btns button:hover { background:var(--hover); color:var(--fg); }
+  .btns button.on { background:var(--hover); color:var(--accent); }
+  .btns svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .big { font:600 clamp(21px,7.3vw,28px)/1.25 ui-monospace,Consolas,monospace; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .big small { display:block; font:12px/1.5 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif; color:var(--muted); letter-spacing:0; }
+  .row { display:flex; justify-content:space-between; font-size:12px; font-variant-numeric:tabular-nums; }
+  .row .k { color:var(--muted); }
+  .up { color:var(--up); } .down { color:var(--down); } .flat { color:var(--muted); }
+  .msg { font-size:12px; color:var(--muted); }
+  .msg button {
+    -webkit-app-region:no-drag; margin-left:4px; border:1px solid var(--line); background:transparent;
+    color:var(--fg); border-radius:6px; padding:1px 7px; font-size:12px; cursor:pointer;
+  }
+  #when { font-variant-numeric:tabular-nums; }
+  .summary { -webkit-app-region:drag; }
+  .mini-chart { flex:1; min-height:130px; display:flex; flex-direction:column; border-top:1px solid var(--line); padding-top:8px; -webkit-app-region:no-drag; }
+  .mini-chart[hidden] { display:none; }
+  .chart-tools { display:flex; gap:5px; align-items:center; }
+  .chart-tools select { min-width:0; max-width:65%; flex:1; border:1px solid var(--line); border-radius:5px; background:var(--bg); color:var(--fg); padding:3px; font-family:inherit; font-size:12px; }
+  #mini-bars { flex:1; min-height:90px; margin-top:4px; }
+  .chart-info { display:flex; justify-content:space-between; gap:8px; font-size:12px; font-variant-numeric:tabular-nums; }
+  #chart-status { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:18px; }
+  .card.chart-open { overflow:auto; }
+  .dock-settings { position:fixed; z-index:10; top:34px; right:10px; width:230px; max-height:calc(100vh - 44px); overflow:auto; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); box-shadow:0 8px 24px #0002; }
+  .dock-settings label { display:flex; align-items:center; gap:8px; min-height:34px; }
+  .dock-settings p { margin:6px 0 0; font-size:12px; color:var(--muted); }
+  body.dock-hidden::after { content:''; position:fixed; inset:0; background:var(--accent); pointer-events:none; z-index:20; }
+  @media (max-width:280px) { .ttl { font-size:12px; }.btns button { width:22px; } .top { gap:3px; } .card { padding:8px; } }
+  @media (prefers-reduced-motion:no-preference) { .btns button { transition:background .12s,color .12s,transform .12s; } .btns button:active { transform:scale(.9); } #b-refresh[aria-busy="true"] svg { animation:spin .8s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <img class="brand" src="./favicon-32.png?v=brand-open-ledger-1" alt="">
+    <span class="ttl">资产速览 <span id="when"></span></span>
+    <span class="btns">
+      <button id="b-dock" title="浮窗吸附与隐藏设置" aria-label="浮窗设置" aria-expanded="false" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 3v6M15 9v6M9 15v6"/></svg></button>
+      <button id="b-chart" title="展开/收起 mini K线" aria-label="展开 mini K线" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M7 15l4-5 4 3 5-8"/></svg></button>
+      <button id="b-top" class="on" title="切换窗口置顶" aria-label="切换窗口置顶" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m8 3 8 0-1 7 4 4H5l4-4-1-7ZM12 14v7"/></svg></button>
+      <button id="b-refresh" title="立即刷新" aria-label="立即刷新"><svg viewBox="0 0 24 24"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></button>
+      <button id="b-open" title="打开主窗口" aria-label="打开主窗口"><svg viewBox="0 0 24 24"><path d="M9 3H3v6M15 3h6v6M3 15v6h6M21 15v6h-6"/></svg></button>
+      <button id="b-close" title="关闭悬浮窗" aria-label="关闭悬浮窗"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </span>
+  </div>
+  <div class="big summary" id="net">—</div>
+  <div class="row"><span class="k">今日盈亏</span><span id="today" class="flat">—</span></div>
+  <div class="row"><span class="k">累计总收益</span><span id="total" class="flat">—</span></div>
+  <div id="msg" class="msg" hidden></div>
+  <section class="mini-chart" id="mini-chart" hidden aria-label="mini K线图">
+    <div class="chart-tools"><select id="chart-symbol" aria-label="K线标的"></select><select id="chart-period" aria-label="K线周期"><option value="15m">15分钟</option><option value="1h">1小时</option><option value="4h">4小时</option><option value="1d">日线</option><option value="1wk">周线</option><option value="1mo">月线</option></select></div>
+    <div class="chart-info"><span id="chart-price">—</span><span id="chart-change" class="flat">—</span></div>
+    <div id="mini-bars"></div><div id="chart-status" role="status">加载中…</div>
+  </section>
+</div>
+<div class="dock-settings" id="dock-settings" hidden>
+  <label><input type="checkbox" id="dock-enabled">自动吸附屏幕边缘</label>
+  <label><input type="checkbox" id="dock-autohide">吸附后自动隐藏</label>
+  <p>鼠标移开后收起为边缘细条，移到细条自动展开。拖离边缘解除吸附，设置会记住。</p>
+</div>
+<script type="module">
+import { initMiniChart } from './mini-chart.js?v=green-viewport-20261108-1';
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => '¥' + (Number(n) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '-' : '') + fmt(Math.abs(Number(n) || 0));
+const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
+const TWO = (n) => (n > 0 ? '+' : '') + (Number(n) || 0).toFixed(2) + '%';
+
+function setMsg(html) {
+  const m = $('msg');
+  if (!html) { m.hidden = true; m.innerHTML = ''; return; }
+  m.hidden = false; m.innerHTML = html;
+}
+
+function paint(d) {
+  $('net').innerHTML = fmt(d.netWorth ?? d.totalValue) + `<small>持仓 ${fmt(d.totalValue)}</small>`;
+  const t = $('today');
+  t.textContent = signed(d.todayPnl) + '  ' + TWO(d.todayPnlPct);
+  t.className = cls(d.todayPnl);
+  const a = $('total');
+  a.textContent = signed(d.totalPnl) + '  ' + TWO(d.totalPnlPct);
+  a.className = cls(d.totalPnl);
+  // 1.7.19 起统一口径：待确认 = 在途申购 + 等净值期次（confirmValue），与主界面 hero 一致
+  const confirmVal = Number(d.confirmValue ?? d.pendingValue) || 0;
+  if (confirmVal > 0) {
+    setMsg(`另有待确认 ${fmt(confirmVal)}（钱已扣、份额未到账）`);
+  } else {
+    setMsg('');
+  }
+  const now = new Date();
+  $('when').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+let overviewLoading=false, overviewAbort, overviewClosed=false;
+async function load() {
+  if(overviewClosed || overviewLoading || document.hidden)return;
+  overviewLoading=true; overviewAbort=new AbortController();
+  const timeout=setTimeout(()=>overviewAbort?.abort(),10000);
+  $('b-refresh').setAttribute('aria-busy','true');
+  try {
+    const r = await fetch('/api/overview', { cache: 'no-store',signal:overviewAbort.signal });
+    if (r.status === 401) {
+      setMsg('需要登录。<button data-act="open">打开主窗口登录</button>');
+      return;
+    }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    paint(await r.json());
+  } catch (e) {
+    if(!overviewClosed&&!document.hidden)setMsg('暂未同步，保留上次数据 <button data-act="retry">重试</button>');
+  } finally {
+    clearTimeout(timeout); overviewLoading=false;overviewAbort=null;
+    $('b-refresh').setAttribute('aria-busy','false');
+  }
+}
+
+// 按钮走 Electron 主进程；在普通浏览器里打开时优雅降级
+const desk = window.desk || null;
+const mini = initMiniChart(desk);
+desk?.getAlwaysTop?.().then(value=>{$('b-top').classList.toggle('on',!!value);$('b-top').setAttribute('aria-pressed',String(!!value));}).catch(()=>{});
+function paintDock(value) {
+  if (!value) return;
+  $('dock-enabled').checked = value.enabled;
+  $('dock-autohide').checked = value.autoHide;
+  $('dock-autohide').disabled = !value.enabled;
+  document.body.classList.toggle('dock-hidden', value.hidden);
+}
+if (desk?.getEdgeDock) {
+  $('b-dock').hidden = false;
+  desk.getEdgeDock().then(paintDock).catch(() => {});
+  desk.onEdgeDock?.(paintDock);
+  $('b-dock').addEventListener('click', () => {
+    const open = $('dock-settings').hidden;
+    $('dock-settings').hidden = !open;
+    $('b-dock').setAttribute('aria-expanded', String(open));
+  });
+  for (const id of ['dock-enabled', 'dock-autohide']) $(id).addEventListener('change', async () => {
+    try { paintDock(await desk.setEdgeDock({ enabled: $('dock-enabled').checked, autoHide: $('dock-autohide').checked })); }
+    catch { paintDock(await desk.getEdgeDock().catch(() => null)); }
+  });
+  document.addEventListener('click', e => {
+    if (!$('dock-settings').contains(e.target) && !$('b-dock').contains(e.target)) {
+      $('dock-settings').hidden = true; $('b-dock').setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { $('dock-settings').hidden = true; $('b-dock').setAttribute('aria-expanded', 'false'); $('b-dock').focus(); }
+  });
+}
+$('b-top').addEventListener('click', async () => {
+  if (!desk) return;
+  const now = await desk.toggleAlwaysTop();
+  $('b-top').classList.toggle('on', now);
+  $('b-top').setAttribute('aria-pressed',String(now));
+});
+$('b-refresh').addEventListener('click', (e) => { e.stopPropagation(); load(); mini.refresh(); });
+$('b-open').addEventListener('click', () => (desk ? desk.openMain() : (location.href = '/')));
+$('b-close').addEventListener('click', () => (desk ? desk.closeMini() : window.close()));
+document.addEventListener('click', (e) => {
+  const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
+  if (act === 'open') (desk ? desk.openMain() : (location.href = '/'));
+  if (act === 'retry') load();
+});
+
+load();
+const overviewTimer=setInterval(load, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load();else overviewAbort?.abort(); });
+window.addEventListener('pagehide',()=>{overviewClosed=true;overviewAbort?.abort();clearInterval(overviewTimer);mini.close();});
+</script>
+</body>
+</html>
